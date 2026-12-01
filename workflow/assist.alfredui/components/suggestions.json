@@ -1,0 +1,119 @@
+{
+  "id": "suggestions",
+  "type": "dataview",
+  "padding": 4,
+  "spacing": 0,
+  "cell": {
+    "height": 27,
+    "init": {
+      "row.background": null
+    },
+    "root": {
+      "id": "row",
+      "type": "view",
+      "layout": "flex",
+      "rows": 1,
+      "cols": 3,
+      "padding": 4,
+      "spacing": 8,
+      "cornerradius": 6,
+      "events": [
+        {
+          "triggers": "clicked",
+          "action": {
+            "type": "script",
+            "src": "bin/hass",
+            "args": [
+              "pick",
+              "{data:cmd}"
+            ]
+          }
+        },
+        {
+          "triggers": "doubleclicked",
+          "action": [
+            {
+              "type": "script",
+              "src": "bin/hass",
+              "args": [
+                "submit",
+                "{data:cmd}"
+              ]
+            },
+            {
+              "type": "script",
+              "src": "bin/hass",
+              "args": [
+                "ask"
+              ],
+              "async": true
+            }
+          ]
+        }
+      ],
+      "components": [
+        {
+          "constraints": {
+            "grid": {
+              "row": 0,
+              "col": 0
+            },
+            "size": {
+              "width": 20,
+              "height": 20
+            }
+          },
+          "id": "icon",
+          "type": "button",
+          "bordered": false,
+          "font": {
+            "size": 13
+          },
+          "image": {
+            "type": "symbol",
+            "src": "text.bubble"
+          }
+        },
+        {
+          "constraints": {
+            "grid": {
+              "row": 0,
+              "col": 1,
+              "colweight": 1
+            },
+            "size": {
+              "height": 18
+            }
+          },
+          "id": "title",
+          "type": "label",
+          "text": "",
+          "font": {
+            "size": 13.5
+          }
+        },
+        {
+          "constraints": {
+            "grid": {
+              "row": 0,
+              "col": 2
+            },
+            "size": {
+              "width": 220,
+              "height": 16
+            },
+            "position": "right"
+          },
+          "id": "sub",
+          "type": "label",
+          "text": "",
+          "font": {
+            "size": 11
+          },
+          "colour": "secondaryLabelColor",
+          "textalign": "right"
+        }
+      ]
+    }
+  }
+}

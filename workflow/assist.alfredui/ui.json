@@ -1,0 +1,273 @@
+{
+  "iconpath": "../icon.png",
+  "variablesconfig": {
+    "query": {
+      "src": "args[0]"
+    }
+  },
+  "colours": {
+    "bar": {
+      "light": "#00000010",
+      "dark": "#ffffff12"
+    }
+  },
+  "window": {
+    "title": "Home Assistant",
+    "blur": true,
+    "size": {
+      "width": 680,
+      "height": 620
+    },
+    "minsize": {
+      "width": 460,
+      "height": 420
+    },
+    "fullsizecontentview": true,
+    "titlevisibility": false,
+    "titlebarappearstransparent": true,
+    "fullscreenable": false,
+    "frameautosave": true,
+    "root": {
+      "id": "mainview",
+      "type": "view",
+      "layout": "border",
+      "padding": 0,
+      "spacing": 0,
+      "events": [
+        {
+          "triggers": "preload",
+          "action": [
+            {
+              "type": "script",
+              "src": "bin/hass",
+              "args": [
+                "init",
+                "{var:query}"
+              ]
+            },
+            {
+              "type": "script",
+              "src": "bin/hass",
+              "args": [
+                "ask"
+              ],
+              "async": true
+            }
+          ]
+        }
+      ],
+      "shortcuts": [
+        {
+          "shortcut": "↑",
+          "action": {
+            "type": "script",
+            "src": "bin/hass",
+            "args": [
+              "nav",
+              "up"
+            ]
+          }
+        },
+        {
+          "shortcut": "↓",
+          "action": {
+            "type": "script",
+            "src": "bin/hass",
+            "args": [
+              "nav",
+              "down"
+            ]
+          }
+        },
+        {
+          "shortcut": "⇥",
+          "action": {
+            "type": "script",
+            "src": "bin/hass",
+            "args": [
+              "complete",
+              "{value:query.text}"
+            ]
+          }
+        },
+        {
+          "shortcut": "⌘K",
+          "action": {
+            "type": "script",
+            "src": "bin/hass",
+            "args": [
+              "reset"
+            ]
+          }
+        },
+        {
+          "shortcut": "⌘R",
+          "action": {
+            "type": "script",
+            "src": "bin/hass",
+            "args": [
+              "refresh"
+            ],
+            "async": true
+          }
+        }
+      ],
+      "components": [
+        {
+          "constraints": {
+            "region": "top",
+            "insets": {
+              "top": 28
+            }
+          },
+          "type": "view",
+          "layout": "flex",
+          "rows": 2,
+          "cols": 1,
+          "padding": 0,
+          "spacing": 0,
+          "components": [
+            {
+              "type": "view",
+              "layout": "border",
+              "padding": 10,
+              "spacing": 8,
+              "background": "bar",
+              "components": [
+                {
+                  "constraints": {
+                    "region": "left"
+                  },
+                  "type": "button",
+                  "bordered": false,
+                  "font": {
+                    "size": 18
+                  },
+                  "image": {
+                    "type": "symbol",
+                    "src": "house.fill"
+                  },
+                  "tooltip": "Home Assistant Assist"
+                },
+                {
+                  "constraints": {
+                    "region": "centre"
+                  },
+                  "id": "query",
+                  "type": "textfield",
+                  "focus": true,
+                  "bordered": false,
+                  "focusring": false,
+                  "background": null,
+                  "font": {
+                    "size": 18
+                  },
+                  "placeholder": "Ask Home Assistant…",
+                  "events": [
+                    {
+                      "triggers": "changed",
+                      "action": {
+                        "type": "script",
+                        "src": "bin/hass",
+                        "args": [
+                          "suggest",
+                          "{value:self.text}"
+                        ]
+                      }
+                    },
+                    {
+                      "triggers": "actioned",
+                      "action": [
+                        {
+                          "type": "script",
+                          "src": "bin/hass",
+                          "args": [
+                            "submit",
+                            "{value:query.text}"
+                          ]
+                        },
+                        {
+                          "type": "script",
+                          "src": "bin/hass",
+                          "args": [
+                            "ask"
+                          ],
+                          "async": true
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "constraints": {
+                    "region": "right"
+                  },
+                  "type": "button",
+                  "bordered": false,
+                  "font": {
+                    "size": 15
+                  },
+                  "image": {
+                    "type": "symbol",
+                    "src": "square.and.pencil"
+                  },
+                  "tooltip": "New conversation ⌘K",
+                  "events": [
+                    {
+                      "triggers": "actioned",
+                      "action": {
+                        "type": "script",
+                        "src": "bin/hass",
+                        "args": [
+                          "reset"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ],
+              "constraints": {
+                "grid": {
+                  "row": 0,
+                  "col": 0,
+                  "colweight": 1
+                },
+                "size": {
+                  "height": 44
+                }
+              }
+            },
+            {
+              "constraints": {
+                "grid": {
+                  "row": 1,
+                  "col": 0
+                }
+              },
+              "id": "suggbox",
+              "type": "view",
+              "layout": "stack",
+              "padding": 0,
+              "components": []
+            }
+          ]
+        },
+        {
+          "constraints": {
+            "region": "centre"
+          },
+          "type": "view",
+          "layout": "stack",
+          "padding": 0,
+          "components": [
+            {
+              "id": "transcript",
+              "type": "webkitview",
+              "openlinksexternally": "^https?://"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

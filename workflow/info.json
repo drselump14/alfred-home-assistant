@@ -1,0 +1,328 @@
+{
+  "bundleid": "com.cakmet14.alfred-ha",
+  "name": "Home Assistant",
+  "description": "Control Home Assistant with Assist (DeepSeek) from Alfred, with autocompletion",
+  "category": "Productivity",
+  "createdby": "cakmet14",
+  "webaddress": "",
+  "version": "0.1.0",
+  "readme": "**Assist — `ha`**\n- `ha <text>` autocompletes from your entities, areas and history; ⇥ completes, ↩ opens the Assist window and sends it\n- Control everything by asking: “turn on kitchen light”, “set bedroom to 40%”, “what's on the mbg list tomorrow?”\n- Window: ↑/↓ pick a suggestion, ⇥ complete, ↩ send, edit + ↩ resend, ⌘K new conversation, ⌘R reload entities\n\n**Hotkey / scripts** — external trigger `open` opens Alfred with `ha ` (text passed to it is filled in):\n`alf run -w com.cakmet14.alfred-ha open [\"turn on kit\"]`\n\n**Browse — `ha <type> …`** (type = lights, switches, climate, fans, covers, locks, automations, buttons, helpers, devices)\n- ↩ toggles (buttons press, locks lock/unlock) · `ha lights kitchen%50` → brightness 50 (0–255)\n- `ha lights <name>` menu: toggle · brightness (`… 40`) · color (`… color red`, `warm_white`)\n- `ha automations <name>` edit / traces, enable/disable, run now, run if conditions pass\n- `ha devices [words]` find devices; ⇥ opens a device menu with its entities\n- ⌥↩ open in browser · ⇧ Quick Look · ⌘↩ toggle from a menu list\n\n**Settings — `ha:`**\n`ha:token` (Keychain) · `ha:url` · `ha:agent` · `ha:refresh` · `ha:status`\n\n---\nAuthor: cakmet14. Originally based on [vincentezw/alfred-homeassistant](https://github.com/vincentezw/alfred-homeassistant).",
+  "disabled": false,
+  "objects": [
+    {
+      "uid": "8C1F3A52-4E2B-4A44-9C1B-6A1E5C0D0A01",
+      "type": "alfred.workflow.input.scriptfilter",
+      "version": 3,
+      "config": {
+        "keyword": "{var:keyword}",
+        "withspace": true,
+        "argumenttype": 1,
+        "argumenttrimmode": 0,
+        "argumenttreatemptyqueryasnil": false,
+        "title": "Ask Home Assistant",
+        "subtext": "Assist with autocompletion",
+        "runningsubtext": "Loading Home Assistant…",
+        "type": 0,
+        "script": "./assist.alfredui/bin/hass sf \"$1\"",
+        "scriptfile": "",
+        "scriptargtype": 1,
+        "escaping": 102,
+        "queuemode": 1,
+        "queuedelaymode": 0,
+        "queuedelaycustom": 3,
+        "queuedelayimmediatelyinitially": true,
+        "alfredfiltersresults": false,
+        "alfredfiltersresultsmatchmode": 0,
+        "skipuniversalaction": true
+      }
+    },
+    {
+      "uid": "8C1F3A52-4E2B-4A44-9C1B-6A1E5C0D0A02",
+      "type": "alfred.workflow.userinterface.alfredui",
+      "version": 1,
+      "config": {
+        "path": "assist.alfredui",
+        "stackview": false,
+        "launchmode": 0
+      }
+    },
+    {
+      "uid": "8C1F3A52-4E2B-4A44-9C1B-6A1E5C0D0A03",
+      "type": "alfred.workflow.utility.conditional",
+      "version": 1,
+      "config": {
+        "hideelse": false,
+        "elselabel": "command",
+        "conditions": [
+          {
+            "uid": "8C1F3A52-4E2B-4A44-9C1B-6A1E5C0D0A04",
+            "inputstring": "{var:action}",
+            "matchmode": 0,
+            "matchstring": "",
+            "matchcasesensitive": false,
+            "outputlabel": "ask"
+          }
+        ]
+      }
+    },
+    {
+      "uid": "8C1F3A52-4E2B-4A44-9C1B-6A1E5C0D0A05",
+      "type": "alfred.workflow.action.script",
+      "version": 2,
+      "config": {
+        "type": 0,
+        "script": "./assist.alfredui/bin/hass action \"$action\" \"$1\"",
+        "scriptfile": "",
+        "scriptargtype": 1,
+        "escaping": 102,
+        "concurrently": false
+      }
+    },
+    {
+      "uid": "8C1F3A52-4E2B-4A44-9C1B-6A1E5C0D0A06",
+      "type": "alfred.workflow.output.notification",
+      "version": 1,
+      "config": {
+        "output": 0,
+        "sticky": false,
+        "title": "Home Assistant",
+        "text": "{query}",
+        "lastpathcomponent": false,
+        "onlyshowifquerypopulated": true,
+        "removeextension": false
+      }
+    },
+    {
+      "uid": "8C1F3A52-4E2B-4A44-9C1B-6A1E5C0D0A07",
+      "type": "alfred.workflow.input.scriptfilter",
+      "version": 3,
+      "config": {
+        "keyword": "{var:keyword}:",
+        "withspace": false,
+        "argumenttype": 1,
+        "argumenttrimmode": 0,
+        "argumenttreatemptyqueryasnil": false,
+        "title": "Settings",
+        "subtext": "token · url · agent · refresh · status",
+        "runningsubtext": "…",
+        "type": 0,
+        "script": "./assist.alfredui/bin/hass sfc \"$1\"",
+        "scriptfile": "",
+        "scriptargtype": 1,
+        "escaping": 102,
+        "queuemode": 1,
+        "queuedelaymode": 0,
+        "queuedelaycustom": 3,
+        "queuedelayimmediatelyinitially": true,
+        "alfredfiltersresults": false,
+        "alfredfiltersresultsmatchmode": 0,
+        "skipuniversalaction": true
+      }
+    },
+    {
+      "uid": "8C1F3A52-4E2B-4A44-9C1B-6A1E5C0D0A13",
+      "type": "alfred.workflow.trigger.external",
+      "version": 1,
+      "config": {
+        "triggerid": "open",
+        "availableviaurlhandler": false
+      }
+    },
+    {
+      "uid": "8C1F3A52-4E2B-4A44-9C1B-6A1E5C0D0A12",
+      "type": "alfred.workflow.action.openurl",
+      "version": 1,
+      "config": {
+        "browser": "",
+        "skipqueryencode": true,
+        "skipvarencode": false,
+        "spaces": "",
+        "url": "{query}"
+      }
+    }
+  ],
+  "connections": {
+    "8C1F3A52-4E2B-4A44-9C1B-6A1E5C0D0A01": [
+      {
+        "destinationuid": "8C1F3A52-4E2B-4A44-9C1B-6A1E5C0D0A03",
+        "modifiers": 0,
+        "modifiersubtext": "",
+        "vitoclose": false
+      },
+      {
+        "destinationuid": "8C1F3A52-4E2B-4A44-9C1B-6A1E5C0D0A03",
+        "modifiers": 1048576,
+        "modifiersubtext": "",
+        "vitoclose": false
+      },
+      {
+        "destinationuid": "8C1F3A52-4E2B-4A44-9C1B-6A1E5C0D0A12",
+        "modifiers": 524288,
+        "modifiersubtext": "",
+        "vitoclose": false
+      }
+    ],
+    "8C1F3A52-4E2B-4A44-9C1B-6A1E5C0D0A07": [
+      {
+        "destinationuid": "8C1F3A52-4E2B-4A44-9C1B-6A1E5C0D0A03",
+        "modifiers": 0,
+        "modifiersubtext": "",
+        "vitoclose": false
+      }
+    ],
+    "8C1F3A52-4E2B-4A44-9C1B-6A1E5C0D0A03": [
+      {
+        "destinationuid": "8C1F3A52-4E2B-4A44-9C1B-6A1E5C0D0A02",
+        "modifiers": 0,
+        "modifiersubtext": "",
+        "vitoclose": false,
+        "sourceoutputuid": "8C1F3A52-4E2B-4A44-9C1B-6A1E5C0D0A04"
+      },
+      {
+        "destinationuid": "8C1F3A52-4E2B-4A44-9C1B-6A1E5C0D0A05",
+        "modifiers": 0,
+        "modifiersubtext": "",
+        "vitoclose": false
+      }
+    ],
+    "8C1F3A52-4E2B-4A44-9C1B-6A1E5C0D0A05": [
+      {
+        "destinationuid": "8C1F3A52-4E2B-4A44-9C1B-6A1E5C0D0A06",
+        "modifiers": 0,
+        "modifiersubtext": "",
+        "vitoclose": false
+      }
+    ],
+    "8C1F3A52-4E2B-4A44-9C1B-6A1E5C0D0A13": [
+      {
+        "destinationuid": "8C1F3A52-4E2B-4A44-9C1B-6A1E5C0D0A01",
+        "modifiers": 0,
+        "modifiersubtext": "",
+        "vitoclose": false
+      }
+    ]
+  },
+  "uidata": {
+    "8C1F3A52-4E2B-4A44-9C1B-6A1E5C0D0A01": {
+      "xpos": 40,
+      "ypos": 40
+    },
+    "8C1F3A52-4E2B-4A44-9C1B-6A1E5C0D0A07": {
+      "xpos": 40,
+      "ypos": 170
+    },
+    "8C1F3A52-4E2B-4A44-9C1B-6A1E5C0D0A03": {
+      "xpos": 250,
+      "ypos": 170
+    },
+    "8C1F3A52-4E2B-4A44-9C1B-6A1E5C0D0A02": {
+      "xpos": 430,
+      "ypos": 40
+    },
+    "8C1F3A52-4E2B-4A44-9C1B-6A1E5C0D0A05": {
+      "xpos": 430,
+      "ypos": 220
+    },
+    "8C1F3A52-4E2B-4A44-9C1B-6A1E5C0D0A06": {
+      "xpos": 640,
+      "ypos": 300
+    },
+    "8C1F3A52-4E2B-4A44-9C1B-6A1E5C0D0A13": {
+      "xpos": 40,
+      "ypos": 300
+    },
+    "8C1F3A52-4E2B-4A44-9C1B-6A1E5C0D0A12": {
+      "xpos": 250,
+      "ypos": 40
+    }
+  },
+  "variablesdontexport": [
+    "ha_token"
+  ],
+  "userconfigurationconfig": [
+    {
+      "type": "textfield",
+      "variable": "keyword",
+      "label": "Keyword",
+      "description": "Assist keyword; settings use the same keyword plus “:” (e.g. ha:token)",
+      "config": {
+        "default": "ha",
+        "placeholder": "ha",
+        "required": true,
+        "trim": true
+      }
+    },
+    {
+      "type": "textfield",
+      "variable": "ha_url",
+      "label": "Home Assistant URL",
+      "description": "Change quickly with “ha:url”",
+      "config": {
+        "default": "",
+        "placeholder": "http://homeassistant.local:8123",
+        "required": false,
+        "trim": true
+      }
+    },
+    {
+      "type": "textfield",
+      "variable": "ha_token",
+      "label": "Token or op:// reference",
+      "description": "Literal token or op:// reference. Empty = Keychain (set with “ha:token”)",
+      "config": {
+        "default": "",
+        "placeholder": "op://Private/…/credential",
+        "required": false,
+        "trim": true
+      }
+    },
+    {
+      "type": "textfield",
+      "variable": "ha_keychain_service",
+      "label": "Keychain service",
+      "description": "Keychain item holding the token (used when token field is empty)",
+      "config": {
+        "default": "alfred-ha",
+        "placeholder": "alfred-ha",
+        "required": false,
+        "trim": true
+      }
+    },
+    {
+      "type": "textfield",
+      "variable": "ha_agent_id",
+      "label": "Agent ID",
+      "description": "Default agent (change quickly with “ha:agent”)",
+      "config": {
+        "default": "conversation.deepseek_chat",
+        "placeholder": "default agent",
+        "required": false,
+        "trim": true
+      }
+    },
+    {
+      "type": "textfield",
+      "variable": "ha_language",
+      "label": "Language",
+      "description": "Optional, e.g. en or ja",
+      "config": {
+        "default": "",
+        "placeholder": "server default",
+        "required": false,
+        "trim": true
+      }
+    },
+    {
+      "type": "textarea",
+      "variable": "EXCLUDED_ENTITIES",
+      "label": "Excluded entities",
+      "description": "Comma-separated entity IDs to hide from `ha lights|switches|…`; * wildcards allowed",
+      "config": {
+        "default": "",
+        "required": false,
+        "trim": true,
+        "verticalsize": 3
+      }
+    }
+  ]
+}
