@@ -9,15 +9,16 @@ Also available as a terminal command, `ha`.
 
 ## Features
 
-- **`ha <text>`** — suggestions from your entities, areas and history while you type
-  (“turn on Kitchen Light”, “set Desk Lamp brightness to 50%”, “what is the temperature in Office”).
-  ⇥ completes, ↩ opens the Assist window and sends it.
-- **Assist window** (Alfred 6 UI): chat transcript, ↑/↓ pick a suggestion, ⇥ complete, ↩ send,
+- **`ha`** — pick a category (Lights, Switches, Climate, Fans, Covers, Locks, Automations, Buttons,
+  Devices) to browse and control entities, or type a command and ↩ to ask Assist.
+- **`ha lights|switches|climate|automations|devices …`** — entity browser: ↩ toggles, light menu
+  (brightness, color), automation menu (run, enable/disable, edit, traces), device search; ⌥↩ opens in browser.
+- **Assist window** (Alfred 6 UI): autocompletion from your entities, areas and history, chat transcript, ↑/↓ pick a suggestion, ⇥ complete, ↩ send,
   edit + ↩ to resend, ⌘K new conversation, ⌘R reload entities. Follow-ups keep the conversation context.
 - **`ha:` settings** — `ha:token` (stored in the macOS Keychain), `ha:url`, `ha:agent`
   (lists your agents and which can control devices), `ha:refresh`, `ha:status`.
 - **External trigger `open`** — opens Alfred with `ha ` (bind it to a hotkey).
-- **Terminal** — `ha turn on kitchen light`, interactive `ha`, `ha status|agent|url|token|refresh`,
+- **Terminal** — `ha turn on kitchen light`, interactive `ha`, `ha status|agent|url|token|refresh|call`,
   zsh completion.
 
 ## Install
@@ -35,8 +36,8 @@ Then in Alfred: `ha:url https://homeassistant.local:8123`, copy a long-lived acc
 `ha:token` → *Save token from clipboard*, and optionally `ha:agent` to pick a conversation agent.
 From a terminal: `ha url …`, `ha token`, `ha agent …`.
 
-Personal additions that shouldn't be published can go in `workflow/local.json`
-(git-ignored; its `objects`, `connections` and `uidata` are merged in by `install.sh`).
+Other workflows and scripts can call services through the same settings:
+`ha call script.my_script '{"key":"value"}' "Done"` (prints the message on success).
 
 ## Layout
 

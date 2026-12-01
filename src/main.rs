@@ -85,7 +85,10 @@ fn workflow_config() -> &'static HashMap<String, String> {
 }
 
 fn data_dir() -> PathBuf {
-    let dir = var("alfred_workflow_data").map(PathBuf::from).unwrap_or_else(|| {
+    // only trust Alfred's data dir when running as this workflow (other
+    // workflows may call `ha` and pass their own)
+    let ours = env::var("alfred_workflow_bundleid").map(|b| b == "com.cakmet14.alfred-ha").unwrap_or(false);
+    let dir = env::var("alfred_workflow_data").ok().filter(|_| ours).map(PathBuf::from).unwrap_or_else(|| {
         PathBuf::from(env::var("HOME").unwrap_or_default())
             .join("Library/Application Support/Alfred/Workflow Data/com.cakmet14.alfred-ha")
     });
@@ -992,36 +995,38 @@ fn cmd_sf(query: &str) -> Value {
     if entities::is_browse_query(q) {
         return browse_items(query);
     }
-    let item = |title: &str, sub: &str, arg: &str, ac: &str, valid: bool| {
-        json!({ "title": title, "subtitle": sub, "arg": arg, "autocomplete": ac, "valid": valid, "uid": title,
-                "variables": { "action": "" } })
-    };
-    let c = match cache() {
-        Ok(c) => c,
-        Err(e) => return json!({ "items": [item("Home Assistant not reachable", &e, "", q, false)] }),
-    };
+    // Alfred bar: categories to browse + "ask Assist" for free text.
+    // (Assist autocompletion lives in the Assist window, not here.)
     let mut items = Vec::new();
+    let ql = q.to_lowercase();
     if q.is_empty() {
-        items.push(item("Open Home Assistant Assist", "↩ open chat window  ·  type to get suggestions", "", "", true));
-        for s in recent(MAX_SUGG) {
-            items.push(item(&s.text, &s.sub, &s.text, &s.text, true));
-        }
+        items.push(json!({ "title": "Open Home Assistant Assist", "subtitle": "↩ open the chat window  ·  or type a command for Assist",
+            "arg": "", "autocomplete": "", "valid": true, "variables": { "action": "" } }));
     } else {
-        let sugg = suggest(q, &c, true);
-        let top = sugg.iter().find(|s| !s.text.eq_ignore_ascii_case(q));
-        let sub = match top {
-            Some(t) => format!("↩ ask Assist  ·  ⇥ {}", t.text),
-            None => "↩ ask Assist".into(),
-        };
-        let mut first = item(q, &sub, q, top.map(|t| t.text.as_str()).unwrap_or(q), true);
-        first["uid"] = Value::Null; // keep typed text first, don't let Alfred reorder it
-        items.push(first);
-        for s in sugg.iter().filter(|s| !s.text.eq_ignore_ascii_case(q)) {
-            items.push(item(&s.text, &s.sub, &s.text, &s.text, true));
+        items.push(json!({ "title": format!("Ask Assist: {q}"), "subtitle": "↩ open the Assist window and send it",
+            "arg": q, "autocomplete": q, "valid": true, "variables": { "action": "" } }));
+    }
+    for (kw, title, sub, dom) in CATEGORIES {
+        if ql.is_empty() || kw.starts_with(&ql) || title.to_lowercase().starts_with(&ql) {
+            items.push(json!({ "title": title, "subtitle": sub, "valid": false, "autocomplete": format!("{kw} "),
+                "uid": format!("category.{kw}"), "icon": { "path": entities::icon_path(dom, match *dom { "cover" => "open", "lock" => "locked", _ => "on" }) } }));
         }
     }
     json!({ "items": items })
 }
+
+/// (keyword, title, subtitle, icon domain) shown as selectable options in the Alfred bar.
+const CATEGORIES: &[(&str, &str, &str, &str)] = &[
+    ("lights", "Lights", "Toggle, brightness and color", "light"),
+    ("switches", "Switches", "Toggle switches  ·  ha sw", "switch"),
+    ("climate", "Climate", "Air conditioners and thermostats", "climate"),
+    ("fans", "Fans", "Toggle fans", "fan"),
+    ("covers", "Covers", "Blinds, shutters, garage doors", "cover"),
+    ("locks", "Locks", "Lock / unlock", "lock"),
+    ("auto", "Automations", "Run, enable/disable, edit, traces  ·  ha auto", "automation"),
+    ("buttons", "Buttons", "Press buttons", "button"),
+    ("devices", "Devices", "Find a device and its entities  ·  ha dev", "device"),
+];
 
 fn cmd_init(query: &str) -> Value {
     let q = query.trim();

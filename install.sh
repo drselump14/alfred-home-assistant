@@ -7,15 +7,7 @@ prefs=$(defaults read com.runningwithcrayons.Alfred-Preferences syncfolder 2>/de
 prefs="${prefs/#\~/$HOME}/Alfred.alfredpreferences"
 dest="$prefs/workflows/user.workflow.8C1F3A52-4E2B-4A44-9C1B-6A1E5C0D0A00"
 mkdir -p "$dest/assist.alfredui/bin"
-# workflow/local.json (git-ignored): personal objects merged into the installed workflow
-if [[ -f workflow/local.json ]]; then
-  jq -s '.[0] as $b | .[1] as $l | $b
-    | .objects += $l.objects | .connections += $l.connections | .uidata += $l.uidata
-    | .readme += ($l.readme // "")' workflow/info.json workflow/local.json > "$dest/info.json.tmp"
-  plutil -convert xml1 -o "$dest/info.plist" "$dest/info.json.tmp" && rm "$dest/info.json.tmp"
-else
-  plutil -convert xml1 -o "$dest/info.plist" workflow/info.json
-fi
+plutil -convert xml1 -o "$dest/info.plist" workflow/info.json
 cp workflow/icon.png "$dest/icon.png"
 rm -rf "$dest/icons" && cp -R workflow/icons "$dest/icons"
 cp workflow/extra-pane-config.json "$dest/extra-pane-config.json"

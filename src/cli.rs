@@ -9,6 +9,7 @@
 //!   ha agent [id|name]  list agents / choose one
 //!   ha status           show URL, agent, token
 //!   ha refresh          reload entities and areas
+//!   ha call <domain.service> [json]   call a service directly (no Assist)
 //!   ha completion zsh   print the zsh completion script
 
 use crate::{agents, cache, call_assist, cmd_action, ha_agent, ha_url, load, remember, save, suggest, token, token_service};
@@ -17,7 +18,7 @@ use std::io::{self, BufRead, IsTerminal, Write};
 use std::process::{Command, Stdio};
 
 const CLI_IDLE: u64 = 600;
-const SUBCOMMANDS: &[&str] = &["token", "url", "agent", "status", "refresh", "completion", "help"];
+const SUBCOMMANDS: &[&str] = &["token", "url", "agent", "status", "refresh", "call", "completion", "help"];
 
 #[derive(Serialize, Deserialize, Default)]
 struct CliConvo {
@@ -35,6 +36,7 @@ const HELP: &str = "ha — talk to Home Assistant Assist
   ha agent [id|name]         list conversation agents / choose one
   ha status                  show URL, agent and token
   ha refresh                 reload entities and areas (used for completion)
+  ha call <domain.service> [json]   call a service directly, e.g. ha call script.foo '{\"x\":1}'
   ha completion zsh          print the zsh completion script
 
 Settings are shared with the Alfred workflow (ha / ha:).";
@@ -58,6 +60,24 @@ pub fn run(args: &[String]) -> i32 {
         "agent" => agent_cli(&args[1..].join(" ")),
         "status" => status(),
         "refresh" => report(cmd_action("refresh", "")),
+        "call" => match args.get(1) {
+            Some(svc) => match crate::entities::call(svc, args.get(2).map(String::as_str).unwrap_or("")) {
+                Ok(()) => {
+                    if let Some(msg) = args.get(3) {
+                        println!("{msg}");
+                    }
+                    0
+                }
+                Err(e) => {
+                    eprintln!("ha: {svc}: {e}");
+                    1
+                }
+            },
+            None => {
+                eprintln!("usage: ha call <domain.service> ['{{json}}'] [message]");
+                2
+            }
+        },
         "completion" => {
             print!("{}", ZSH_COMPLETION);
             0

@@ -156,16 +156,26 @@ fn ruby_split(s: &str, sep: &str) -> Vec<String> {
 
 /// Domain for a keyword, accepting plurals: "lights" -> "light", "switches" -> "switch".
 pub fn domain_for(word: &str) -> Option<&'static str> {
+    // short aliases so you don't have to type the whole word
+    match word {
+        "auto" | "autos" => return Some("automation"),
+        "sw" => return Some("switch"),
+        _ => {}
+    }
     SERVICES
         .iter()
         .copied()
         .find(|d| word == *d || word == format!("{d}s") || word == format!("{d}es"))
 }
 
+fn is_devices_word(w: &str) -> bool {
+    w == "device" || w == "devices" || w == "dev"
+}
+
 /// True when `ha <query>` should browse entities instead of asking Assist.
 pub fn is_browse_query(q: &str) -> bool {
     let w = q.trim_start().split(' ').next().unwrap_or("").to_lowercase();
-    w == "device" || w == "devices" || domain_for(&w).is_some()
+    is_devices_word(&w) || domain_for(&w).is_some()
 }
 
 pub fn icon_path(entity_type: &str, state: &str) -> String {
@@ -275,7 +285,7 @@ pub fn list(query: Option<&str>) -> Value {
     let trimmed = filter.as_deref().unwrap_or("").trim_start().to_string();
     let mut words = trimmed.splitn(2, ' ');
     if let Some(w) = words.next() {
-        if w == "device" || w == "devices" {
+        if is_devices_word(w) {
             return devices_list(&c, words.next().unwrap_or(""));
         }
     }
@@ -398,7 +408,7 @@ fn entity_item(e: &Value, c: &Cfg, brightness: Option<&str>, list_domain: Option
     if t != "light" && t != "automation" {
         return item;
     }
-    let menu_keyword = format!("{t}s {} ", name(e));
+    let menu_keyword = format!("{} {} ", if t == "automation" { "auto" } else { "lights" }, name(e));
     if list_domain == Some(t) {
         // In `ha lights` / `ha automations`, Enter opens the menu; Cmd+Enter toggles.
         item["valid"] = json!(false);
@@ -587,7 +597,7 @@ fn automation_items(a: &Value, filter: &str) -> (Value, Vec<Value>) {
         .filter(|(keys, _)| keys.iter().any(|k| k.starts_with(filter)))
         .map(|(keys, mut i)| {
             i["uid"] = json!(format!("{id}.{}", keys[0]));
-            i["autocomplete"] = json!(format!("automations {n} {}", keys[0]));
+            i["autocomplete"] = json!(format!("auto {n} {}", keys[0]));
             i
         })
         .collect();
