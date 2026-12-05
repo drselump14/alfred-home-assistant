@@ -9,10 +9,10 @@ Also available as a terminal command, `ha`.
 
 ## Features
 
-- **`ha`** — pick a category (Lights, Switches, Climate, Fans, Covers, Locks, Automations, Buttons,
-  Devices) to browse and control entities, or type a command and ↩ to ask Assist.
+- **`ha`** — pick a category (Lights, Switches, Climate, Fans, Covers, Locks, Automations, Scripts, Buttons,
+  To-do lists, Devices) to browse and control entities, or type a command and ↩ to ask Assist.
 - **`ha lights|switches|climate|automations|devices …`** — entity browser: ↩ toggles, light menu
-  (brightness, color), automation menu (run, enable/disable, edit, traces), device search; ⌥↩ opens in browser.
+  (brightness, color), automation menu (run, enable/disable, edit, traces), device search, to-do lists (`ha todo`: ↩ mark done, type to add); ⌥↩ opens in browser.
 - **Assist window** (Alfred 6 UI): autocompletion from your entities, areas and history, chat transcript, ↑/↓ pick a suggestion, ⇥ complete, ↩ send,
   edit + ↩ to resend, ⌘K new conversation, ⌘R reload entities. Follow-ups keep the conversation context.
 - **`ha:` settings** — `ha:token` (stored in the macOS Keychain), `ha:url`, `ha:agent`

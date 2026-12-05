@@ -1024,7 +1024,9 @@ const CATEGORIES: &[(&str, &str, &str, &str)] = &[
     ("covers", "Covers", "Blinds, shutters, garage doors", "cover"),
     ("locks", "Locks", "Lock / unlock", "lock"),
     ("auto", "Automations", "Run, enable/disable, edit, traces  ·  ha auto", "automation"),
+    ("scripts", "Scripts", "Run scripts  ·  ⌥↩ edit", "script"),
     ("buttons", "Buttons", "Press buttons", "button"),
+    ("todo", "To-do lists", "Shopping and to-do lists  ·  ↩ mark done, type to add", "todo"),
     ("devices", "Devices", "Find a device and its entities  ·  ha dev", "device"),
 ];
 

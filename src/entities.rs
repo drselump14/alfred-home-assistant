@@ -10,7 +10,7 @@ use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub const SERVICES: &[&str] = &[
-    "light", "switch", "fan", "cover", "lock", "climate", "automation", "input_boolean", "input_number",
+    "light", "switch", "fan", "cover", "lock", "climate", "automation", "script", "input_boolean", "input_number",
     "input_select", "input_text", "input_datetime", "input_button", "button", "counter", "timer",
 ];
 
@@ -172,10 +172,14 @@ fn is_devices_word(w: &str) -> bool {
     w == "device" || w == "devices" || w == "dev"
 }
 
+fn is_todo_word(w: &str) -> bool {
+    w == "todo" || w == "todos"
+}
+
 /// True when `ha <query>` should browse entities instead of asking Assist.
 pub fn is_browse_query(q: &str) -> bool {
     let w = q.trim_start().split(' ').next().unwrap_or("").to_lowercase();
-    is_devices_word(&w) || domain_for(&w).is_some()
+    is_devices_word(&w) || is_todo_word(&w) || domain_for(&w).is_some()
 }
 
 pub fn icon_path(entity_type: &str, state: &str) -> String {
@@ -198,9 +202,15 @@ fn config_id(e: &Value) -> Option<String> {
     e["attributes"]["id"].as_str().filter(|x| !x.is_empty()).map(str::to_string)
 }
 
-/// Browser URL for an entity: automation editor when it has a config id, else more-info.
+/// Browser URL for an entity: automation/script editor when it has one, else more-info.
 fn entity_url(c: &Cfg, e: &Value) -> (String, String) {
     let id = s(e, &["entity_id"]);
+    if id.starts_with("todo.") {
+        return (format!("{}/todo?entity_id={}", base(c), form_encode(id)), format!("Open {id} in browser"));
+    }
+    if let Some(object_id) = id.strip_prefix("script.") {
+        return (format!("{}/config/script/edit/{}", base(c), form_encode(object_id)), format!("Edit {id} in browser"));
+    }
     if id.starts_with("automation.") {
         if let Some(cid) = config_id(e) {
             return (format!("{}/config/automation/edit/{}", base(c), form_encode(&cid)), format!("Edit {id} in browser"));
@@ -287,6 +297,9 @@ pub fn list(query: Option<&str>) -> Value {
     if let Some(w) = words.next() {
         if is_devices_word(w) {
             return devices_list(&c, words.next().unwrap_or(""));
+        }
+        if is_todo_word(w) {
+            return todo_list(&c, words.next().unwrap_or(""));
         }
     }
 
@@ -390,7 +403,7 @@ fn entity_item(e: &Value, c: &Cfg, brightness: Option<&str>, list_domain: Option
     let mut subtitle = format!("State: {}", state.replace('_', " "));
     if t == "light" && state == "on" {
         subtitle.push_str(&format!(", brightness: {}%", brightness_pct(e).unwrap_or(0)));
-    } else if t == "automation" {
+    } else if t == "automation" || t == "script" {
         subtitle.push_str(&format!(" · {}", last_triggered(e)));
     } else if t == "climate" {
         let a = &e["attributes"];
@@ -764,6 +777,144 @@ fn device_menu(c: &Cfg, d: &Value, filter: &str) -> Vec<Value> {
     out
 }
 
+// ---------------------------------------------------------------- todo lists
+
+/// todo entity feature bit: TodoListEntityFeature.CREATE_TODO_ITEM
+const TODO_CREATE: i64 = 1;
+
+fn todo_lists(c: &Cfg) -> Vec<Value> {
+    let excl = excluded();
+    let mut v: Vec<Value> = states(c)
+        .into_iter()
+        .filter(|e| {
+            let id = s(e, &["entity_id"]);
+            id.starts_with("todo.") && !excl.iter().any(|p| if p.contains('*') { wildcard_match(p, id) } else { p == id })
+        })
+        .collect();
+    v.sort_by_key(|e| name(e).to_lowercase());
+    v
+}
+
+fn todo_items_of(c: &Cfg, id: &str) -> Result<Vec<Value>, String> {
+    let body = post(c, "/api/services/todo/get_items?return_response", json!({ "entity_id": id }))?;
+    let v: Value = serde_json::from_str(&body).map_err(|e| e.to_string())?;
+    Ok(v["service_response"][id]["items"].as_array().cloned().unwrap_or_default())
+}
+
+/// `ha todo` lists the to-do lists (or the items when there is only one);
+/// `ha todo <list> [words]` shows that list's items, open ones first.
+fn todo_list(c: &Cfg, query: &str) -> Value {
+    let query = query.trim();
+    let lists = todo_lists(c);
+    let picked = match_by_name(&lists, query, |_| true).or_else(|| (lists.len() == 1).then(|| (lists[0].clone(), query.to_string())));
+    let items: Vec<Value> = match picked {
+        Some((list, tail)) => todo_items(c, &list, &tail),
+        None => {
+            let q = query.to_lowercase();
+            lists
+                .iter()
+                .filter(|l| name(l).to_lowercase().contains(&q))
+                .map(|l| {
+                    let n = name(l);
+                    let open = state_str(l);
+                    let item = json!({ "uid": s(l, &["entity_id"]), "title": n, "valid": false,
+                        "subtitle": format!("{open} to do  ·  ↩ show items"), "autocomplete": format!("todo {n} "),
+                        "icon": icon("todo", "") });
+                    with_browser_mod(item, c, l)
+                })
+                .collect()
+        }
+    };
+    let items = if items.is_empty() {
+        vec![json!({ "title": "No matching to-do lists", "subtitle": "ha todo <list name>", "valid": false, "icon": icon("todo", "") })]
+    } else {
+        items
+    };
+    json!({ "items": items })
+}
+
+fn todo_items(c: &Cfg, list: &Value, filter: &str) -> Vec<Value> {
+    let id = s(list, &["entity_id"]);
+    let ln = name(list);
+    let mut entries = match todo_items_of(c, id) {
+        Ok(v) => v,
+        Err(e) => return vec![json!({ "title": format!("Could not load {ln}"), "subtitle": e, "valid": false, "icon": icon("todo", "") })],
+    };
+    let words: Vec<String> = filter.to_lowercase().split_whitespace().map(str::to_string).collect();
+    entries.retain(|t| {
+        let hay = format!("{} {}", s(t, &["summary"]), s(t, &["description"])).to_lowercase();
+        words.iter().all(|w| hay.contains(w))
+    });
+    // open items first (by due date, undated last), then completed; stable keeps HA's order otherwise
+    entries.sort_by_key(|t| {
+        let due = s(t, &["due"]);
+        (s(t, &["status"]) == "completed", due.is_empty(), due.to_string())
+    });
+    let mut out: Vec<Value> = entries
+        .iter()
+        .map(|t| {
+            let done = s(t, &["status"]) == "completed";
+            let mut sub: Vec<String> = vec![if done { "✓ Done · ↩ mark not done".into() } else { "↩ mark done".into() }];
+            if !s(t, &["due"]).is_empty() {
+                sub.push(format!("Due {}", s(t, &["due"]).replace('T', " ")));
+            }
+            let desc = s(t, &["description"]).split_whitespace().collect::<Vec<_>>().join(" ");
+            if !desc.is_empty() {
+                let short: String = desc.chars().take(60).collect();
+                sub.push(if short.len() < desc.len() { format!("{short}…") } else { short });
+            }
+            let item = json!({
+                "uid": format!("{id}.{}", s(t, &["uid"])),
+                "title": s(t, &["summary"]),
+                "subtitle": sub.join("  ·  "),
+                "arg": format!("{id} {} {}", if done { "todo_undo" } else { "todo_done" }, s(t, &["uid"])),
+                "autocomplete": format!("todo {ln} {}", s(t, &["summary"])),
+                "icon": icon("todo", if done { "completed" } else { "needs_action" }),
+            });
+            with_browser_mod(item, c, list)
+        })
+        .collect();
+    let can_add = list["attributes"]["supported_features"].as_i64().unwrap_or(0) & TODO_CREATE != 0;
+    if can_add && !filter.trim().is_empty() {
+        let text = filter.trim();
+        out.push(json!({ "uid": format!("{id}.add"), "title": format!("Add “{text}”"), "subtitle": format!("New item in {ln}"),
+            "arg": format!("{id} todo_add {text}"), "autocomplete": format!("todo {ln} {text}"), "icon": icon("todo", "needs_action") }));
+    }
+    if out.is_empty() {
+        out.push(json!({ "title": format!("{ln}: nothing to do"), "subtitle": if can_add { "Type an item to add it" } else { "" },
+            "valid": false, "autocomplete": format!("todo {ln} "), "icon": icon("todo", "completed") }));
+    }
+    out
+}
+
+fn todo_action(c: &Cfg, id: &str, action: &str, arg: &str) -> String {
+    let list = state_of(c, id);
+    let ln = if name(&list).is_empty() { id.to_string() } else { name(&list) };
+    let (path, body, done) = match action {
+        "todo_add" => ("/api/services/todo/add_item", json!({ "entity_id": id, "item": arg }), format!("Added “{arg}” to {ln}")),
+        "todo_undo" => ("/api/services/todo/update_item", json!({ "entity_id": id, "item": arg, "status": "needs_action" }), format!("Marked not done in {ln}")),
+        _ => ("/api/services/todo/update_item", json!({ "entity_id": id, "item": arg, "status": "completed" }), format!("✓ Done in {ln}")),
+    };
+    match post(c, path, body) {
+        Ok(_) => {
+            reopen(&format!("todo {ln} "));
+            done
+        }
+        Err(e) => format!("Error updating {ln}: {e}"),
+    }
+}
+
+/// Bring Alfred back to `ha <query>` via the workflow's `open` external trigger (only when run by Alfred).
+fn reopen(query: &str) {
+    let Ok(bundle) = std::env::var("alfred_workflow_bundleid") else { return };
+    let script = format!(
+        "tell application id \"com.runningwithcrayons.Alfred\" to run trigger \"open\" in workflow \"{}\" with argument \"{}\"",
+        bundle.replace('"', ""),
+        query.replace('\\', "").replace('"', "")
+    );
+    let _ = Command::new("/usr/bin/osascript").args(["-e", &script]).spawn();
+}
+
 // ---------------------------------------------------------------- control
 
 fn open_url(url: &str, what: &str) -> String {
@@ -791,6 +942,9 @@ pub fn control(arg: &str) -> String {
             }
         }
         [id, action] if id.starts_with("automation.") && AUTOMATION_ACTIONS.contains(action) => automation_action(&c, id, action),
+        [id, action @ ("todo_done" | "todo_undo" | "todo_add"), rest @ ..] if id.starts_with("todo.") => {
+            todo_action(&c, id, action, &rest.join(" "))
+        }
         [id, rest @ ..] => set_entity_state(&c, id, rest.first().copied()),
         [] => "Usage: ha control <entity_id> [brightness]".into(),
     }
@@ -800,6 +954,9 @@ fn set_entity_state(c: &Cfg, id: &str, brightness: Option<&str>) -> String {
     let service = domain(id);
     let action = if service == "button" || service == "input_button" {
         "press"
+    } else if service == "script" {
+        // turn_on always runs it; toggle would stop a script that is still running
+        "turn_on"
     } else if service == "lock" {
         if state_str(&state_of(c, id)) == "locked" { "unlock" } else { "lock" }
     } else if brightness.is_none() {
@@ -814,6 +971,7 @@ fn set_entity_state(c: &Cfg, id: &str, brightness: Option<&str>) -> String {
     }
     let (done, doing) = match action {
         "press" => ("Pressed", "pressing"),
+        "turn_on" if service == "script" => ("Ran", "running"),
         "lock" => ("Locked", "locking"),
         "unlock" => ("Unlocked", "unlocking"),
         _ => ("Toggled", "toggling"),
