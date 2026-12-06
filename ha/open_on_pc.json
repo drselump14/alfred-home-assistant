@@ -1,0 +1,25 @@
+{
+  "alias": "Open on PC",
+  "description": "Open something from Home Assistant in the web browser on the user's Mac/PC (their computer screen). Use this whenever the user asks to open, show or pull up a device, entity, dashboard or settings page on their PC, Mac, computer, laptop, screen or browser. Pass the exact entity_id when the request refers to a device or entity (e.g. light.kitchen_counter_light, climate.bedroom); otherwise pass a dashboard name or page name (e.g. energy, settings, automations, logbook, history, developer tools). Opening does not change the device.",
+  "icon": "mdi:monitor-arrow-down",
+  "mode": "queued",
+  "fields": {
+    "target": {
+      "name": "Target",
+      "description": "Exact entity_id (preferred for devices/entities), a path such as /energy or a dashboard path listed in the script description, or a page name such as settings, automations, logbook.",
+      "required": true,
+      "example": "light.kitchen_counter_light",
+      "selector": {
+        "text": {}
+      }
+    }
+  },
+  "sequence": [
+    {
+      "event": "alfred_ha_open",
+      "event_data": {
+        "target": "{{ target }}"
+      }
+    }
+  ]
+}

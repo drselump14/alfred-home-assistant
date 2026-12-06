@@ -9,6 +9,8 @@
 //!   ha agent [id|name]  list agents / choose one
 //!   ha status           show URL, agent, token
 //!   ha refresh          reload entities and areas
+//!   ha open [path]      open Home Assistant in the browser
+//!   ha listen           open what Assist asks for (script.open_on_pc); run by launchd
 //!   ha call <domain.service> [json]   call a service directly (no Assist)
 //!   ha completion zsh   print the zsh completion script
 
@@ -18,7 +20,7 @@ use std::io::{self, BufRead, IsTerminal, Write};
 use std::process::{Command, Stdio};
 
 const CLI_IDLE: u64 = 600;
-const SUBCOMMANDS: &[&str] = &["token", "url", "agent", "status", "refresh", "call", "completion", "help"];
+const SUBCOMMANDS: &[&str] = &["token", "url", "agent", "status", "refresh", "open", "listen", "call", "completion", "help"];
 
 #[derive(Serialize, Deserialize, Default)]
 struct CliConvo {
@@ -36,6 +38,9 @@ const HELP: &str = "ha — talk to Home Assistant Assist
   ha agent [id|name]         list conversation agents / choose one
   ha status                  show URL, agent and token
   ha refresh                 reload entities and areas (used for completion)
+  ha open [path|name]        open Home Assistant in the browser (ha open, ha open energy, ha open light.kitchen)
+  ha listen --setup          create script.open_on_pc in HA and expose it to Assist
+  ha listen                  open what Assist asks for via script.open_on_pc (runs as a LaunchAgent)
   ha call <domain.service> [json]   call a service directly, e.g. ha call script.foo '{\"x\":1}'
   ha completion zsh          print the zsh completion script
 
@@ -60,6 +65,20 @@ pub fn run(args: &[String]) -> i32 {
         "agent" => agent_cli(&args[1..].join(" ")),
         "status" => status(),
         "refresh" => report(cmd_action("refresh", "")),
+        "listen" if args.get(1).map(String::as_str) == Some("--setup") => crate::open::setup(),
+        "listen" => crate::open::listen(),
+        "open" => match (args.len() > 1)
+            .then(|| crate::cfg().and_then(|c| crate::open::open_target(&c, &args[1..].join(" "))))
+            .unwrap_or_else(|| crate::open_in_browser("")) {
+            Ok(what) => {
+                println!("{what}");
+                0
+            }
+            Err(e) => {
+                eprintln!("ha: {e}");
+                1
+            }
+        },
         "call" => match args.get(1) {
             Some(svc) => match crate::entities::call(svc, args.get(2).map(String::as_str).unwrap_or("")) {
                 Ok(()) => {
@@ -82,6 +101,16 @@ pub fn run(args: &[String]) -> i32 {
             print!("{}", ZSH_COMPLETION);
             0
         }
+        "__ws" => match crate::open::ws_once(&args[1..].join(" ")) {
+            Ok(v) => {
+                println!("{v}");
+                0
+            }
+            Err(e) => {
+                eprintln!("ha: {e}");
+                1
+            }
+        },
         "__complete" => {
             complete(&args[1..].join(" "));
             0

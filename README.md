@@ -14,11 +14,20 @@ Also available as a terminal command, `ha`.
 - **`ha lights|switches|climate|automations|devices …`** — entity browser: ↩ toggles, light menu
   (brightness, color), automation menu (run, enable/disable, edit, traces), device search, to-do lists (`ha todo`: ↩ mark done, type to add); ⌥↩ opens in browser.
 - **Assist window** (Alfred 6 UI): autocompletion from your entities, areas and history, chat transcript, ↑/↓ pick a suggestion, ⇥ complete, ↩ send,
-  edit + ↩ to resend, ⌘K new conversation, ⌘R reload entities. Follow-ups keep the conversation context.
+  edit + ↩ to resend, ⌘K new conversation, ⌘R reload entities, ⌘O open Home Assistant in the browser. Follow-ups keep the conversation context.
+- **Open on this Mac** — “open the energy dashboard on my pc”, “pull up the bedroom aircon on my computer”.
+  Assist runs on the server and can't reach your computer, so:
+  - clear requests (a dashboard, page or exact name + “on my pc/mac/computer”, “in the browser”, “open … here”)
+    are opened locally without asking Assist;
+  - anything vaguer goes to Assist, which calls `script.open_on_pc` with the entity id / dashboard / page.
+    While waiting for the reply, the window / `ha` listens for that script's `alfred_ha_open` event and opens
+    it (devices → device page, scripts/automations → editor, dashboards, standard pages).
+  - one-time setup: `ha listen --setup` (creates `script.open_on_pc` from `ha/open_on_pc.json` and exposes it to Assist).
+  - optional: keep `ha listen` running (e.g. a LaunchAgent) to also handle requests from the phone app or voice.
 - **`ha:` settings** — `ha:token` (stored in the macOS Keychain), `ha:url`, `ha:agent`
   (lists your agents and which can control devices), `ha:refresh`, `ha:status`.
 - **External trigger `open`** — opens Alfred with `ha ` (bind it to a hotkey).
-- **Terminal** — `ha turn on kitchen light`, interactive `ha`, `ha status|agent|url|token|refresh|call`,
+- **Terminal** — `ha turn on kitchen light`, interactive `ha`, `ha status|agent|url|token|refresh|open|call`,
   zsh completion.
 
 ## Install

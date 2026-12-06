@@ -110,6 +110,16 @@
             ],
             "async": true
           }
+        },
+        {
+          "shortcut": "⌘O",
+          "action": {
+            "type": "script",
+            "src": "bin/hass",
+            "args": [
+              "open"
+            ]
+          }
         }
       ],
       "components": [
@@ -147,7 +157,19 @@
                     "type": "symbol",
                     "src": "house.fill"
                   },
-                  "tooltip": "Home Assistant Assist"
+                  "tooltip": "Open Home Assistant in browser ⌘O",
+                  "events": [
+                    {
+                      "triggers": "actioned",
+                      "action": {
+                        "type": "script",
+                        "src": "bin/hass",
+                        "args": [
+                          "open"
+                        ]
+                      }
+                    }
+                  ]
                 },
                 {
                   "constraints": {

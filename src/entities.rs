@@ -49,6 +49,10 @@ fn state_of(c: &Cfg, id: &str) -> Value {
     get(c, &format!("/api/states/{id}")).unwrap_or_else(|_| json!({ "entity_id": id }))
 }
 
+pub fn post_json(c: &Cfg, path: &str, body: Value) -> Result<String, String> {
+    post(c, path, body)
+}
+
 /// Generic service call: `hass call script.my_script '{"key":"value"}'`.
 pub fn call(service: &str, data: &str) -> Result<(), String> {
     let c = cfg()?;
@@ -1025,5 +1029,75 @@ fn automation_action(c: &Cfg, id: &str, action: &str) -> String {
     match post(c, &format!("/api/services/automation/{service}"), body) {
         Ok(_) => format!("{done} {id}"),
         Err(e) => format!("Error running automation.{service} on {id}: {e}"),
+    }
+}
+
+/// Browser URL for the entity whose friendly name (or entity id) best matches `query`:
+/// exact name first, then the shortest name containing every query word.
+pub fn url_for_name(c: &Cfg, query: &str) -> Option<(String, String)> {
+    let q = query.trim().to_lowercase();
+    if q.is_empty() {
+        return None;
+    }
+    let all = states(c);
+    let words: Vec<&str> = q.split_whitespace().collect();
+    let hit = all
+        .iter()
+        .find(|e| name(e).to_lowercase() == q || s(e, &["entity_id"]) == q)
+        .or_else(|| {
+            all.iter()
+                .filter(|e| {
+                    let n = name(e).to_lowercase();
+                    !n.is_empty() && words.iter().all(|w| n.contains(w))
+                })
+                // whole-word matches first ("kitchen light" ≠ "kitchen nightlight"), then shortest
+                .min_by_key(|e| {
+                    let n = name(e).to_lowercase();
+                    let nw: Vec<&str> = n.split_whitespace().collect();
+                    (!words.iter().all(|w| nw.contains(w)), n.chars().count())
+                })
+        })?;
+    Some((entity_url(c, hit).0, name(hit)))
+}
+
+/// Browser URL for an exact entity id: scripts/automations open their editor,
+/// entities that belong to a device open the device page, others more-info.
+pub fn url_for_entity_id(c: &Cfg, entity_id: &str) -> Option<(String, String)> {
+    let e = get(c, &format!("/api/states/{entity_id}")).ok()?;
+    let label = Some(name(&e)).filter(|n| !n.is_empty()).unwrap_or_else(|| entity_id.to_string());
+    if entity_id.starts_with("script.") || entity_id.starts_with("automation.") || entity_id.starts_with("todo.") {
+        return Some((entity_url(c, &e).0, label));
+    }
+    let tpl = format!(
+        "{{% set d = device_id('{entity_id}') %}}{{{{ d ~ '|' ~ (device_attr(d, 'name_by_user') or device_attr(d, 'name') or '') if d else '' }}}}"
+    );
+    let dev = post(c, "/api/template", json!({ "template": tpl })).unwrap_or_default();
+    match dev.trim().split_once('|') {
+        Some((id, dname)) if !id.is_empty() => Some((
+            format!("{}/config/devices/device/{}", base(c), form_encode(id)),
+            if dname.is_empty() { label } else { dname.to_string() },
+        )),
+        _ => Some((entity_url(c, &e).0, label)),
+    }
+}
+
+/// Best real entity for a guessed id like `camera.garden` (Assist may guess ids of
+/// entities it can't see): same domain whose id or name contains every word of the
+/// object id, shortest first; then any entity by name.
+pub fn url_for_guessed_id(c: &Cfg, guess: &str) -> Option<(String, String)> {
+    let (dom, obj) = guess.split_once('.')?;
+    let words: Vec<String> = obj.split('_').filter(|w| !w.is_empty()).map(str::to_string).collect();
+    let all = states(c);
+    let hit = all
+        .iter()
+        .filter(|e| s(e, &["entity_id"]).starts_with(&format!("{dom}.")))
+        .filter(|e| {
+            let hay = format!("{} {}", s(e, &["entity_id"]), name(e).to_lowercase());
+            words.iter().all(|w| hay.contains(w.as_str()))
+        })
+        .min_by_key(|e| s(e, &["entity_id"]).len());
+    match hit {
+        Some(e) => url_for_entity_id(c, s(e, &["entity_id"])),
+        None => url_for_name(c, &words.join(" ")),
     }
 }

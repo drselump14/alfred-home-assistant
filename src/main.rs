@@ -14,6 +14,7 @@
 
 mod cli;
 mod entities;
+mod open;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -115,6 +116,7 @@ fn save<T: Serialize>(name: &str, v: &T) {
 
 // ---------------------------------------------------------------- config / HTTP
 
+#[derive(Clone)]
 struct Cfg {
     url: String,
     token: String,
@@ -133,6 +135,15 @@ struct Settings {
 fn ha_url() -> Option<String> {
     let s: Settings = load("settings.json");
     s.url.or_else(|| var("ha_url")).map(|u| u.trim_end_matches('/').to_string())
+}
+
+/// Open Home Assistant (optionally a sub-path like /config/automation) in the default browser.
+fn open_in_browser(path: &str) -> Result<String, String> {
+    let base = ha_url().ok_or("Home Assistant URL not set (ha:url)")?;
+    let path = path.trim();
+    let url = if path.is_empty() { base } else { format!("{base}/{}", path.trim_start_matches('/')) };
+    Command::new("/usr/bin/open").arg(&url).status().map_err(|e| e.to_string())?;
+    Ok(url)
 }
 
 fn ha_agent() -> Option<String> {
@@ -786,6 +797,17 @@ fn convo() -> Convo {
 
 fn call_assist(text: &str, conv_id: Option<&str>) -> (Turn, Option<String>) {
     let mut turn = Turn { user: false, text: String::new(), kind: "error".into(), ok: vec![], failed: vec![], ts: now() };
+    // "open … on my pc": Assist can't reach this Mac, so handle it here
+    if let Some(r) = open::handle(text) {
+        match r {
+            Ok(msg) => {
+                turn.kind = "action_done".into();
+                turn.text = msg;
+            }
+            Err(e) => turn.text = e,
+        }
+        return (turn, conv_id.map(str::to_string));
+    }
     let c = match cfg() {
         Ok(c) => c,
         Err(e) => {
@@ -803,10 +825,13 @@ fn call_assist(text: &str, conv_id: Option<&str>) -> (Turn, Option<String>) {
     if let Some(a) = &c.agent {
         body["agent_id"] = json!(a);
     }
-    let res = agent(90)
-        .post(&format!("{}/api/conversation/process", c.url))
-        .set("Authorization", &format!("Bearer {}", c.token))
-        .send_json(body);
+    // Assist may call script.open_on_pc while answering; open those pages here
+    let (res, opened) = open::watch_during(&c, || {
+        agent(90)
+            .post(&format!("{}/api/conversation/process", c.url))
+            .set("Authorization", &format!("Bearer {}", c.token))
+            .send_json(body)
+    });
     let v: Value = match res.map_err(http_err).and_then(|r| r.into_json().map_err(|e| e.to_string())) {
         Ok(v) => v,
         Err(e) => {
@@ -826,6 +851,12 @@ fn call_assist(text: &str, conv_id: Option<&str>) -> (Turn, Option<String>) {
             .collect()
     };
     turn.ok = names("success");
+    for o in opened {
+        match o {
+            Ok(l) => turn.ok.push(format!("opened {l} on this Mac")),
+            Err(e) => turn.failed.push(e),
+        }
+    }
     turn.failed = names("failed");
     (turn, v["conversation_id"].as_str().map(str::to_string))
 }
@@ -1000,11 +1031,13 @@ fn cmd_sf(query: &str) -> Value {
     let mut items = Vec::new();
     let ql = q.to_lowercase();
     if q.is_empty() {
-        items.push(json!({ "title": "Open Home Assistant Assist", "subtitle": "↩ open the chat window  ·  or type a command for Assist",
-            "arg": "", "autocomplete": "", "valid": true, "variables": { "action": "" } }));
+        items.push(json!({ "title": "Open Home Assistant Assist", "subtitle": "↩ open the chat window  ·  ⌥↩ open in browser  ·  or type a command",
+            "arg": "", "autocomplete": "", "valid": true, "variables": { "action": "" },
+            "mods": { "alt": { "valid": true, "arg": ha_url().unwrap_or_default(), "subtitle": "⌥↩ open Home Assistant in the browser" } }, }));
     } else {
         items.push(json!({ "title": format!("Ask Assist: {q}"), "subtitle": "↩ open the Assist window and send it",
-            "arg": q, "autocomplete": q, "valid": true, "variables": { "action": "" } }));
+            "arg": q, "autocomplete": q, "valid": true, "variables": { "action": "" },
+            "mods": { "alt": { "valid": true, "arg": ha_url().unwrap_or_default(), "subtitle": "⌥↩ open Home Assistant in the browser" } }, }));
     }
     for (kw, title, sub, dom) in CATEGORIES {
         if ql.is_empty() || kw.starts_with(&ql) || title.to_lowercase().starts_with(&ql) {
@@ -1154,6 +1187,14 @@ fn main() {
         "submit" => cmd_submit(a1),
         "ask" => cmd_ask(),
         "reset" => cmd_reset(),
+        "open" => {
+            // from the Assist window: report failures as a notification
+            match open_in_browser(a1) {
+                Ok(_) => println!("{{}}"),
+                Err(e) => println!("{}", json!({ "notification": { "post": [{ "uid": "ha-open", "title": "Home Assistant", "text": e }] } })),
+            }
+            return;
+        }
         "list" => {
             println!("{}", browse_items(&args[1..].join(" ")));
             return;
