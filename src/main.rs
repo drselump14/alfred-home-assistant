@@ -15,6 +15,7 @@
 mod cli;
 mod entities;
 mod open;
+mod restart;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -797,6 +798,17 @@ fn convo() -> Convo {
 
 fn call_assist(text: &str, conv_id: Option<&str>) -> (Turn, Option<String>) {
     let mut turn = Turn { user: false, text: String::new(), kind: "error".into(), ok: vec![], failed: vec![], ts: now() };
+    // "restart home assistant": Assist can't restart HA, so confirm and do it here
+    if let Some(r) = restart::handle(text) {
+        match r {
+            Ok((done, msg)) => {
+                turn.kind = if done { "action_done" } else { "query_answer" }.into();
+                turn.text = msg;
+            }
+            Err(e) => turn.text = e,
+        }
+        return (turn, conv_id.map(str::to_string));
+    }
     // "open … on my pc": Assist can't reach this Mac, so handle it here
     if let Some(r) = open::handle(text) {
         match r {
